@@ -64,6 +64,51 @@ async function checkScheduledStreams() {
 
       if (!result.success) {
         console.error(`[Scheduler] Failed to start stream ${stream.id}: ${result.error}`);
+        try {
+          const Notification = require('../models/Notification');
+          const YoutubeChannel = require('../models/YoutubeChannel');
+          let friendlyMsg = result.error || 'Terjadi kesalahan saat memulai broadcast.';
+          if (friendlyMsg.includes('not enabled for live streaming')) {
+            friendlyMsg = `Fitur Live Streaming di channel YouTube Anda belum aktif. Buka YouTube Studio (studio.youtube.com), klik 'Go Live', dan verifikasi nomor HP (perlu waktu tunggu 24 jam).`;
+            if (currentStream.youtube_channel_id) {
+              await YoutubeChannel.update(currentStream.youtube_channel_id, {
+                oauth_status: 'not_enabled',
+                last_error: 'Live streaming belum aktif di YouTube Studio (tunggu 24 jam)',
+                last_checked_at: new Date().toISOString()
+              });
+            }
+          } else if (friendlyMsg.includes('suspended')) {
+            friendlyMsg = `Akun YouTube Anda ditangguhkan (suspended) oleh Google. Silakan periksa akun YouTube Anda atau gunakan channel lain.`;
+            if (currentStream.youtube_channel_id) {
+              await YoutubeChannel.update(currentStream.youtube_channel_id, {
+                oauth_status: 'suspended',
+                last_error: 'YouTube account suspended by Google',
+                last_checked_at: new Date().toISOString()
+              });
+            }
+          } else if (friendlyMsg.includes('unauthorized') || friendlyMsg.includes('invalid_grant')) {
+            friendlyMsg = `Izin token YouTube kadaluarsa. Silakan sambungkan ulang channel di menu Settings.`;
+            if (currentStream.youtube_channel_id) {
+              await YoutubeChannel.update(currentStream.youtube_channel_id, {
+                oauth_status: 'expired',
+                last_error: 'OAuth token invalid/expired',
+                last_checked_at: new Date().toISOString()
+              });
+            }
+          } else if (friendlyMsg.includes('quota') || friendlyMsg.includes('403')) {
+            friendlyMsg = `Kuota YouTube API habis atau terkena batas rate-limit Google.`;
+          }
+
+          await Notification.create({
+            user_id: currentStream.user_id,
+            type: 'error',
+            title: `Gagal Memulai Siaran: ${currentStream.title}`,
+            message: friendlyMsg,
+            metadata: { streamId: currentStream.id, rawError: result.error }
+          });
+        } catch (nErr) {
+          console.error('[Scheduler] Gagal kirim notifikasi user:', nErr.message);
+        }
       }
     }
   } catch (error) {

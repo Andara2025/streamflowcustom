@@ -515,6 +515,10 @@
                                 <span class="px-2 py-0.5 bg-rose-600/20 text-rose-400 text-xs rounded-sm flex items-center gap-1" title="<%= channel.last_error || 'Akun YouTube tersuspend oleh Google' %>">
                                   <i class="ti ti-alert-octagon text-[10px]"></i> Suspended
                                 </span>
+                              <% } else if (channel.oauth_status === 'not_enabled') { %>
+                                <span class="px-2 py-0.5 bg-rose-600/20 text-rose-400 text-xs rounded-sm flex items-center gap-1" title="<%= channel.last_error || 'Fitur Live Streaming belum aktif di YouTube Studio (verifikasi HP, tunggu 24 jam)' %>">
+                                  <i class="ti ti-alert-triangle text-[10px]"></i> Live Belum Aktif (24 Jam)
+                                </span>
                               <% } else if (channel.oauth_status === 'expired') { %>
                                 <span class="px-2 py-0.5 bg-amber-600/20 text-amber-400 text-xs rounded-sm flex items-center gap-1" title="<%= channel.last_error || 'Token expired / Unauthorized' %>">
                                   <i class="ti ti-alert-triangle text-[10px]"></i> Token Expired

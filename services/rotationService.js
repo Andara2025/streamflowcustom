@@ -525,11 +525,20 @@ async function checkRotations() {
               let errorType = 'error';
 
               if (userFriendlyMsg.includes('suspended')) {
-                userFriendlyMsg = `Akun YouTube dari channel ditangguhkan (suspended) oleh Google. Silakan periksa akun YouTube Anda.`;
+                userFriendlyMsg = `Akun YouTube dari channel ditangguhkan (suspended) oleh Google. Silakan periksa akun YouTube Anda atau hubungkan channel lain.`;
                 if (rotation.youtube_channel_id) {
                   await YoutubeChannel.update(rotation.youtube_channel_id, {
                     oauth_status: 'suspended',
                     last_error: 'YouTube account suspended by Google',
+                    last_checked_at: new Date().toISOString()
+                  });
+                }
+              } else if (userFriendlyMsg.includes('not enabled for live streaming')) {
+                userFriendlyMsg = `Fitur Live Streaming di channel YouTube Anda belum aktif. Buka YouTube Studio (studio.youtube.com), klik 'Go Live', dan lakukan verifikasi nomor HP (perlu waktu tunggu aktivasi 24 jam).`;
+                if (rotation.youtube_channel_id) {
+                  await YoutubeChannel.update(rotation.youtube_channel_id, {
+                    oauth_status: 'not_enabled',
+                    last_error: 'Live streaming belum aktif di YouTube Studio (tunggu 24 jam)',
                     last_checked_at: new Date().toISOString()
                   });
                 }
