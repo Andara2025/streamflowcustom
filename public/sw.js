@@ -1,6 +1,6 @@
 
 const CACHE_NAME = 'streamflow-v2-cache';
-const CACHE_VERSION = '1.0.2';
+const CACHE_VERSION = '1.0.3';
 const FULL_CACHE_NAME = `${CACHE_NAME}-${CACHE_VERSION}`;
 
 const STATIC_RESOURCES = [
@@ -88,34 +88,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isStaticResource(url)) {
+    // Network-First strategy untuk JS/CSS agar update langsung terbaca tanpa clear cache
     event.respondWith(
-      caches.match(event.request)
-        .then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-
-          return fetch(event.request)
-            .then((response) => {
-              if (!response || response.status !== 200 || response.type !== 'basic' && response.type !== 'cors') {
-                return response;
-              }
-
-              const responseToCache = response.clone();
-
-              caches.open(FULL_CACHE_NAME)
-                .then((cache) => {
-                  cache.put(event.request, responseToCache);
-                });
-
-              return response;
-            })
-            .catch((error) => {
-              console.error('Service Worker: Fetch failed', error);
-              throw error;
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
+            const responseToCache = response.clone();
+            caches.open(FULL_CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
             });
+          }
+          return response;
+        })
+        .catch(() => {
+          // Fallback ke cache jika offline
+          return caches.match(event.request);
         })
     );
+    return;
   }
 });
 
