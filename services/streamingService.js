@@ -46,7 +46,8 @@ const activeStreams = new Map();
 const streamLogs = new Map();
 const streamRetryCount = new Map();
 const manuallyStoppingStreams = new Set();
-const startingStreams = new Set();
+const startingStreams = new Map(); // streamId -> timestamp start (dengan auto-expire)
+const STARTING_STREAM_TIMEOUT_MS = 60 * 1000; // 60s max starting lock untuk cegah deadlock memori
 
 const MAX_LOG_LINES = 50;
 const MAX_RETRY_ATTEMPTS = 15;
@@ -859,11 +860,11 @@ async function completeYtWithRetry(streamId, attempts = 3) {
 }
 
 async function startStream(streamId, isRetry = false, baseUrl = null) {
-  if (startingStreams.has(streamId)) {
+  if (isStreamStarting(streamId)) {
     return { success: false, error: 'Stream start is already in progress' };
   }
 
-  startingStreams.add(streamId);
+  startingStreams.set(streamId, Date.now());
 
   try {
     if (!isRetry) {
@@ -1321,7 +1322,17 @@ function isStreamActive(streamId) {
 }
 
 function isStreamStarting(streamId) {
-  return startingStreams.has(streamId);
+  if (!startingStreams.has(streamId)) {
+    return false;
+  }
+  const startedAt = startingStreams.get(streamId);
+  // Auto-release jika proses start menggantung lebih dari 60 detik (mencegah deadlock)
+  if (Date.now() - startedAt > STARTING_STREAM_TIMEOUT_MS) {
+    console.warn(`[StreamingService] Lock startingStreams untuk stream ${streamId} kadaluarsa (>60s). Auto-release lock.`);
+    startingStreams.delete(streamId);
+    return false;
+  }
+  return true;
 }
 
 function getActiveStreams() {

@@ -35,12 +35,18 @@ async function checkScheduledStreams() {
     const streams = await Stream.findScheduledInRange(null, now);
 
     for (const stream of streams) {
+      // PERBAIKAN: Stream rotasi dikelola secara independen oleh RotationService.
+      // Jangan di-start oleh Scheduler biasa agar tidak terjadi tabrakan / deadlock start.
+      if (stream.is_rotation) {
+        continue;
+      }
+
       if (streamingService.isStreamActive(stream.id) || streamingService.isStreamStarting(stream.id)) {
         continue;
       }
 
       const currentStream = await Stream.findById(stream.id);
-      if (!currentStream || currentStream.status !== 'scheduled') {
+      if (!currentStream || currentStream.status !== 'scheduled' || currentStream.is_rotation) {
         continue;
       }
 
